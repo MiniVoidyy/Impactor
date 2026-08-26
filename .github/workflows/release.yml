@@ -5,6 +5,10 @@ on:
     tags:
       - v*
   workflow_dispatch:
+
+permissions:
+  contents: write
+
 env:
   BINARY_NAME: plumeimpactor
   BINARY_NAME_CLI: plumesign
@@ -332,11 +336,9 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           name: v${{ steps.get_version.outputs.version }}
-          tag_name: v${{ steps.get_version.outputs.version }}
+          tag_name: ${{ github.ref_name }}
           files: |
             upload/*
           generate_release_notes: true
           fail_on_unmatched_files: true
           draft: true
-        env:
-          GITHUB_TOKEN: ${{ env.GITHUB_TOKEN }}
