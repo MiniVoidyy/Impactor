@@ -14,7 +14,7 @@ default-members = ["apps/plumeimpactor"]
 
 [workspace.package]
 edition = "2024"
-version = "3.0.0"
+version = "3.0.1"
 authors = ["C <claration@riseup.net>"]
 license = "MIT"
 repository = "https://github.com/claration/Impactor"

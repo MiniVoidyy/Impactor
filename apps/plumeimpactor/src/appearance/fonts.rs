@@ -33,21 +33,18 @@ pub(crate) fn icon_text<M: 'static>(
         style: iced::font::Style::Normal,
     };
 
+    let resolved = color.unwrap_or(Color::BLACK);
+
     let mut row = Row::new().spacing(10).align_y(Center);
 
-    let mut icon_text_widget = Text::new(icon)
+    let icon_text_widget = Text::new(icon)
         .font(icon_font)
-        .width(Fixed(THEME_ICON_SIZE));
-    if let Some(c) = color {
-        icon_text_widget = icon_text_widget.color(c);
-    }
+        .width(Fixed(THEME_ICON_SIZE))
+        .color(resolved);
     row = row.push(icon_text_widget);
     let str = label.to_string();
 
-    let mut label_widget = Text::new(str);
-    if let Some(c) = color {
-        label_widget = label_widget.color(c);
-    }
+    let label_widget = Text::new(str).color(resolved);
     row = row.push(label_widget);
 
     row.into()
@@ -65,4 +62,5 @@ pub(crate) fn icon(icon: &'static str) -> Text<'static> {
         .font(icon_font)
         .align_x(Center)
         .width(Fixed(THEME_ICON_SIZE))
+        .color(Color::BLACK)
 }

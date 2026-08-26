@@ -20,9 +20,15 @@ fn load_icon() -> Icon {
     let bytes = include_bytes!("./tray_colored.png");
     #[cfg(all(not(target_os = "windows")))]
     let bytes = include_bytes!("./tray.png");
-    let image = image::load_from_memory_with_format(bytes, image::ImageFormat::Png)
+    let mut image = image::load_from_memory_with_format(bytes, image::ImageFormat::Png)
         .expect("Failed to load icon bytes")
         .to_rgba8();
+
+    for pixel in image.pixels_mut() {
+        // Keep original alpha; force silhouette to black
+        *pixel = image::Rgba([0, 0, 0, pixel[3]]);
+    }
+
     let (width, height) = image.dimensions();
     Icon::from_rgba(image.into_raw(), width, height).unwrap()
 }

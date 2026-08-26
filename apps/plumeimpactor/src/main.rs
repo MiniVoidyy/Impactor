@@ -7,6 +7,7 @@ use crate::refresh::spawn_refresh_daemon;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 use single_instance::SingleInstance;
 
+mod apple_drivers;
 mod appearance;
 mod certificate_reset;
 mod defaults;

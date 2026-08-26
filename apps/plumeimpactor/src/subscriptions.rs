@@ -37,32 +37,47 @@ pub(crate) fn device_listener() -> Subscription<Message> {
                             }
                         }
 
-                        let Ok(mut muxer) = UsbmuxdConnection::default().await else {
-                            return;
-                        };
-
-                        if let Ok(devices) = muxer.get_devices().await {
-                            for dev in devices {
-                                let device = Device::new(dev).await;
-                                let _ = tx.unbounded_send(Message::DeviceConnected(device));
+                        // Keep retrying so we recover after driver install or service restart.
+                        loop {
+                            #[cfg(target_os = "windows")]
+                            if !crate::apple_drivers::installed() {
+                                crate::apple_drivers::ensure_installed_and_wait(600).await;
                             }
-                        }
 
-                        let Ok(mut stream) = muxer.listen().await else {
-                            return;
-                        };
-
-                        while let Some(event) = stream.next().await {
-                            let msg = match event {
-                                Ok(UsbmuxdListenEvent::Connected(dev)) => {
-                                    Message::DeviceConnected(Device::new(dev).await)
-                                }
-                                Ok(UsbmuxdListenEvent::Disconnected(id)) => {
-                                    Message::DeviceDisconnected(id)
-                                }
-                                Err(_) => continue,
+                            let muxer = UsbmuxdConnection::default().await;
+                            let Ok(mut muxer) = muxer else {
+                                log::warn!("usbmuxd unavailable; retrying in 5s...");
+                                tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+                                continue;
                             };
-                            let _ = tx.unbounded_send(msg);
+
+                            if let Ok(devices) = muxer.get_devices().await {
+                                for dev in devices {
+                                    let device = Device::new(dev).await;
+                                    let _ = tx.unbounded_send(Message::DeviceConnected(device));
+                                }
+                            }
+
+                            let Ok(mut stream) = muxer.listen().await else {
+                                tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+                                continue;
+                            };
+
+                            while let Some(event) = stream.next().await {
+                                let msg = match event {
+                                    Ok(UsbmuxdListenEvent::Connected(dev)) => {
+                                        Message::DeviceConnected(Device::new(dev).await)
+                                    }
+                                    Ok(UsbmuxdListenEvent::Disconnected(id)) => {
+                                        Message::DeviceDisconnected(id)
+                                    }
+                                    Err(_) => continue,
+                                };
+                                let _ = tx.unbounded_send(msg);
+                            }
+
+                            log::warn!("usbmuxd listen stream ended; reconnecting...");
+                            tokio::time::sleep(std::time::Duration::from_secs(2)).await;
                         }
                     });
                 });

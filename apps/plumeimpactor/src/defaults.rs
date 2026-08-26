@@ -50,9 +50,15 @@ fn load_window_icon() -> window::Icon {
     let bytes = include_bytes!(
         "../../../package/linux/icons/hicolor/64x64/apps/dev.khcrysalis.PlumeImpactor.png"
     );
-    let image = image::load_from_memory_with_format(bytes, image::ImageFormat::Png)
+    let mut image = image::load_from_memory_with_format(bytes, image::ImageFormat::Png)
         .expect("Failed to load icon bytes")
         .to_rgba8();
+
+    for pixel in image.pixels_mut() {
+        // Keep original alpha; force silhouette to black
+        *pixel = image::Rgba([0, 0, 0, pixel[3]]);
+    }
+
     let (width, height) = image.dimensions();
     window::icon::from_rgba(image.into_raw(), width, height).unwrap()
 }
