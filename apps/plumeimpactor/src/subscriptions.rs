@@ -521,16 +521,13 @@ pub(crate) async fn run_installation(
                         .parse::<chrono::DateTime<chrono::Utc>>()
                         .unwrap_or_else(|_| chrono::Utc::now() + chrono::Duration::days(7));
                     // Use user-selected interval, with 12h margin before expiry for 100% success
-                    let interval_hours = store
-                        .as_ref()
-                        .map(|s| s.auto_refresh_interval_hours())
-                        .unwrap_or(48);
+                    let interval_hours = store.auto_refresh_interval_hours();
                     let interval = chrono::Duration::hours(interval_hours as i64);
                     let expiry_with_margin = expiration_dt - chrono::Duration::hours(12);
                     let mut scheduled_refresh =
-                        std::cmp::min(expiry_with_margin, Utc::now() + interval);
-                    if scheduled_refresh <= Utc::now() {
-                        scheduled_refresh = Utc::now() + chrono::Duration::hours(1);
+                        std::cmp::min(expiry_with_margin, chrono::Utc::now() + interval);
+                    if scheduled_refresh <= chrono::Utc::now() {
+                        scheduled_refresh = chrono::Utc::now() + chrono::Duration::hours(1);
                     }
 
                     let refresh_app = plume_store::RefreshApp {
