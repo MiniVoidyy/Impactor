@@ -12,6 +12,8 @@ use iced::widget::operation::{focus_next, focus_previous};
 use iced::widget::{button, column, container, pick_list, row, stack, text, text_input};
 use iced::event::{self, Event, Status};
 use iced::keyboard::{self, Key, key};
+use iced::window;
+use iced::{Element, Subscription, Task};
 
 use plume_store::AccountStore;
 use plume_utils::{Device, SignerOptions};
