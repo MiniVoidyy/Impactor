@@ -137,7 +137,7 @@ impl Device {
 
     pub async fn installed_apps(&self) -> Result<Vec<SignerAppReal>, Error> {
         let provider = self.provider(INSTALLATION_LABEL).await?;
-        let mut ic = InstallationProxyClient::connect(&provider).await?;
+        let mut ic = InstallationProxyClient::connect(&*provider).await?;
         let apps = ic.get_apps(Some("User"), None).await?;
 
         let mut found_apps = Vec::new();
@@ -163,7 +163,7 @@ impl Device {
 
     pub async fn is_app_installed(&self, bundle_id: &str) -> Result<bool, Error> {
         let provider = self.provider(INSTALLATION_LABEL).await?;
-        let mut ic = InstallationProxyClient::connect(&provider).await?;
+        let mut ic = InstallationProxyClient::connect(&*provider).await?;
         let apps = ic.get_apps(Some("User"), None).await?;
 
         Ok(apps.contains_key(bundle_id))
@@ -171,7 +171,7 @@ impl Device {
 
     pub async fn install_profile(&self, profile: &MobileProvision) -> Result<(), Error> {
         let provider = self.provider(INSTALLATION_LABEL).await?;
-        let mut mc = MisagentClient::connect(&provider).await?;
+        let mut mc = MisagentClient::connect(&*provider).await?;
         mc.install(profile.data.clone()).await?;
 
         Ok(())
@@ -425,7 +425,7 @@ impl Device {
 
         let state = ();
 
-        installation::install_package_with_callback(&provider, app_path, None, callback, state)
+        installation::install_package_with_callback(&*provider, app_path, None, callback, state)
             .await?;
 
         Ok(())
