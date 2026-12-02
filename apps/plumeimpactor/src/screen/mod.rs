@@ -325,7 +325,7 @@ impl Impactor {
                 Task::perform(
                     async move {
                         rx.recv()
-                            .unwrap_or_else(|| Err("Pairing timed out".to_string()))
+                            .unwrap_or_else(|_| Err("Pairing timed out".to_string()))
                     },
                     Message::WirelessPairingResult,
                 )
