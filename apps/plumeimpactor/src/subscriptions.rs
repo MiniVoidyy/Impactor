@@ -32,6 +32,8 @@ pub(crate) fn device_listener() -> Subscription<Message> {
                                     udid: mac_udid,
                                     device_id: u32::MAX,
                                     usbmuxd_device: None,
+                                    network_addr: None,
+                                    pairing_file: None,
                                     is_mac: true,
                                 }));
                             }

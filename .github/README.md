@@ -15,6 +15,8 @@ Some distributions (like Bazzite) may need you to run `sudo update-crypto-polici
 
 [^2]: On Windows, [iTunes](https://support.apple.com/en-us/106372) must be downloaded so Impactor is able to use the drivers for interacting with Apple devices.
 
+[^3]: **Wireless (Wi-Fi) connection:** Impactor can connect to your iOS device over Wi-Fi with no cable required. Click "Add Wireless Device" on the main screen, enter your device's IP address, and tap "Trust" on your device when prompted. The first pairing is done over the network—no USB needed. After pairing, all operations (install, refresh, utilities) work wirelessly. Your device and computer must be on the same Wi-Fi network.
+
 ![Demo of app](demo.png)
 
 ### Features
@@ -49,6 +51,14 @@ Visit [releases](https://github.com/claration/impactor/releases) and get the lat
 <a href="https://flathub.org/en/apps/dev.khcrysalis.PlumeImpactor">
   <img src="https://dl.flathub.org/assets/badges/flathub-badge-en.svg" width="200px">
 </a>
+
+AppImage builds are available on [releases](https://github.com/khcrysalis/PlumeImpactor/releases) as `Impactor-linux-x86_64.AppImage` and `Impactor-linux-aarch64.AppImage`. Make the file executable (`chmod +x`) and run it—no installation required.
+
+To build the AppImage locally:
+
+```sh
+make linux PROFILE=release APPIMAGE=1
+```
 
 **macOS:**
 

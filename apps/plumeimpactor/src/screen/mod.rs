@@ -8,15 +8,14 @@ mod windows;
 use std::collections::VecDeque;
 
 use iced::Length::Fill;
-use iced::widget::operation::{focus_next,focus_previous};
-use iced::widget::{button, column, container, pick_list, row, stack, text};
+use iced::widget::operation::{focus_next, focus_previous};
+use iced::widget::{button, column, container, pick_list, row, stack, text, text_input};
 use iced::event::{self, Event, Status};
 use iced::keyboard::{self, Key, key};
-use iced::window;
-use iced::{Element, Subscription, Task};
 
 use plume_store::AccountStore;
 use plume_utils::{Device, SignerOptions};
+use uuid::Uuid;
 
 use crate::subscriptions;
 use crate::tray::ImpactorTray;
@@ -43,6 +42,10 @@ pub enum Message {
     ComboBoxSelected(String),
     DeviceConnected(Device),
     DeviceDisconnected(u32),
+    AddWirelessDevice,
+    WirelessIpEntered(String),
+    WirelessPairingStarted,
+    WirelessPairingResult(Result<Device, String>),
 
     // Tray
     TrayMenuClicked(tray_icon::menu::MenuId),
@@ -99,6 +102,8 @@ pub struct Impactor {
     pending_installation: bool,
     certificate_reset_queue: VecDeque<crate::certificate_reset::ConfirmationRequest>,
     selected_locale: Option<String>,
+    wireless_ip: Option<String>,
+    wireless_pairing: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -151,6 +156,8 @@ impl Impactor {
                 pending_installation: false,
                 certificate_reset_queue: VecDeque::new(),
                 selected_locale,
+                wireless_ip: None,
+                wireless_pairing: false,
             },
             open_task,
         )
@@ -259,6 +266,104 @@ impl Impactor {
                     )));
                 }
 
+                Task::none()
+            }
+            Message::AddWirelessDevice => {
+                self.wireless_pairing = false;
+                self.wireless_ip = None;
+                Task::none()
+            }
+            Message::WirelessIpEntered(ip) => {
+                self.wireless_ip = Some(ip);
+                Task::none()
+            }
+            Message::WirelessPairingStarted => {
+                let ip = match self.wireless_ip.take() {
+                    Some(ip) => ip,
+                    None => return Task::done(Message::WirelessPairingResult(Err(
+                        "No IP address entered".to_string(),
+                    ))),
+                };
+
+                let udid = String::new(); // Will be filled after pairing
+                let host_id = format!("Impactor-{}", uuid::Uuid::new_v4().simple().to_string());
+
+                let ip_addr: std::net::IpAddr = match ip.parse() {
+                    Ok(addr) => addr,
+                    Err(_) => {
+                        return Task::done(Message::WirelessPairingResult(Err(
+                            "Invalid IP address".to_string(),
+                        )))
+                    }
+                };
+
+                self.wireless_pairing = true;
+
+                let (tx, rx) = std::sync::mpsc::sync_channel(1);
+                let ip_for_thread = ip_addr;
+
+                std::thread::spawn(move || {
+                    let rt = tokio::runtime::Runtime::new().unwrap();
+                    let result = rt.block_on(async move {
+                        let mut device = Device::new_network(ip_for_thread, String::new(), None);
+                        match device
+                            .pair_wireless(&host_id, Some("Impactor"))
+                            .await
+                        {
+                            Ok(_) => {
+                                // Device was paired and named; add it to the list
+                                Ok(device)
+                            }
+                            Err(e) => Err(format!("Pairing failed: {}", e)),
+                        }
+                    });
+                    let _ = tx.send(result);
+                });
+
+                Task::perform(
+                    async move {
+                        rx.recv()
+                            .unwrap_or_else(|| Err("Pairing timed out".to_string()))
+                    },
+                    Message::WirelessPairingResult,
+                )
+            }
+            Message::WirelessPairingResult(result) => {
+                self.wireless_pairing = false;
+                match result {
+                    Ok(mut device) => {
+                        // Assign a device_id (wireless devices don't have one from usbmuxd)
+                        device.device_id = self
+                            .devices
+                            .iter()
+                            .map(|d| d.device_id)
+                            .max()
+                            .unwrap_or(0)
+                            + 1;
+                        if !self.devices.iter().any(|d| d.udid == device.udid) {
+                            self.devices.push(device.clone());
+                        }
+                        if self.selected_device.is_none() {
+                            self.selected_device = Some(device);
+                        }
+                        if let ImpactorScreen::Utilities(_) = self.current_screen {
+                            let rppairing_enabled = match &self.current_screen {
+                                ImpactorScreen::Utilities(screen) => screen.rppairing_enabled,
+                                _ => false,
+                            };
+                            self.current_screen =
+                                ImpactorScreen::Utilities(utilties::UtilitiesScreen::new(
+                                    self.selected_device.clone(),
+                                ));
+                            return Task::done(Message::UtilitiesScreen(
+                                utilties::Message::RefreshApps(rppairing_enabled),
+                            ));
+                        }
+                    }
+                    Err(e) => {
+                        log::error!("Wireless pairing failed: {}", e);
+                    }
+                }
                 Task::none()
             }
             Message::NavigateToScreen(screen_type) => {
@@ -478,6 +583,8 @@ impl Impactor {
                         return Task::done(Message::UtilitiesScreen(
                             utilties::Message::RefreshApps(rppairing_enabled),
                         ));
+                    } else if let general::Message::AddWirelessDevice = msg {
+                        return Task::done(Message::AddWirelessDevice);
                     }
 
                     task
@@ -917,18 +1024,46 @@ impl Impactor {
                 .on_press(Message::NavigateToScreen(ImpactorScreenType::Settings))
         };
 
-        container(
+        // Wireless device entry section
+        let wireless_entry = if self.wireless_pairing {
+            row![text("Pairing... please trust on device").size(12)]
+                .spacing(appearance::THEME_PADDING)
+        } else {
             row![
-                container(text("")).width(Fill),
-                pick_list(
-                    device_names,
-                    selected_device_name.clone(),
-                    Message::ComboBoxSelected
+                text_input(
+                    t!("wireless_ip_placeholder"),
+                    self.wireless_ip.as_deref().unwrap_or("")
                 )
-                .style(appearance::s_pick_list)
-                .placeholder(placeholder_str)
-                .width(250),
-                right_button
+                .on_input(Message::WirelessIpEntered)
+                .padding(5)
+                .width(150),
+                button(text(t!("pair_wireless")))
+                    .on_press_maybe(if self.wireless_ip.is_none() {
+                        None
+                    } else {
+                        Some(Message::WirelessPairingStarted)
+                    })
+                    .style(appearance::s_button)
+            ]
+            .spacing(appearance::THEME_PADDING)
+        };
+
+        container(
+            column![
+                row![
+                    container(text("")).width(Fill),
+                    pick_list(
+                        device_names,
+                        selected_device_name.clone(),
+                        Message::ComboBoxSelected
+                    )
+                    .style(appearance::s_pick_list)
+                    .placeholder(placeholder_str)
+                    .width(250),
+                    right_button
+                ]
+                .spacing(appearance::THEME_PADDING),
+                wireless_entry,
             ]
             .spacing(appearance::THEME_PADDING),
         )

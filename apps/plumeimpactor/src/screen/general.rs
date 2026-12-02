@@ -22,6 +22,7 @@ pub enum Message {
     NavigateToUtilities,
     OpenGitHub,
     OpenDonate,
+    AddWirelessDevice,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -74,6 +75,10 @@ impl GeneralScreen {
             Message::OpenDonate => {
                 let _ = open::that(DONATE_URL);
                 Task::none()
+            }
+            Message::AddWirelessDevice => {
+                // This is handled by the parent screen
+                return Task::none();
             }
             _ => Task::none(),
         }
@@ -136,6 +141,14 @@ impl GeneralScreen {
                     None
                 ))
                 .on_press(Message::OpenFileDialog)
+                .width(Fill)
+                .style(appearance::s_button),
+                button(appearance::icon_text(
+                    appearance::PLUS,
+                    t!("add_wireless_device"),
+                    None
+                ))
+                .on_press(Message::AddWirelessDevice)
                 .width(Fill)
                 .style(appearance::s_button)
             ]
