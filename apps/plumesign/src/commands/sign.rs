@@ -124,9 +124,13 @@ pub async fn execute(args: SignArgs) -> Result<()> {
             if args.mac {
                 use plume_utils::Device;
 
+                let udid = plume_gestalt::get_udid()
+                    .filter(|udid| !udid.trim().is_empty())
+                    .ok_or_else(|| anyhow::anyhow!("Could not determine this Mac's UDID"))?;
+
                 Some(Device {
                     name: "My Mac".to_string(),
-                    udid: String::new(),
+                    udid,
                     device_id: 0,
                     usbmuxd_device: None,
                     is_mac: true,
@@ -199,7 +203,7 @@ pub async fn execute(args: SignArgs) -> Result<()> {
 
     if let Some(pkg) = package {
         if let Some(output_path) = args.output {
-            let archived_path = pkg.get_archive_based_on_path(&args.package.clone())?;
+            let archived_path = pkg.get_archive_based_on_path(&bundle.bundle_dir())?;
             tokio::fs::copy(&archived_path, &output_path).await?;
             log::info!("Saved signed package to: {}", output_path.display());
             if std::env::var("PLUME_DELETE_AFTER_FINISHED").is_err() {
