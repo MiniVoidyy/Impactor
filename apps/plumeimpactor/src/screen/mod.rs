@@ -1033,7 +1033,7 @@ impl Impactor {
         } else {
             row![
                 text_input(
-                    t!("wireless_ip_placeholder"),
+                    &*t!("wireless_ip_placeholder"),
                     self.wireless_ip.as_deref().unwrap_or("")
                 )
                 .on_input(Message::WirelessIpEntered)
